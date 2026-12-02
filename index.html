@@ -454,7 +454,11 @@ $('#fMove').addEventListener('submit',e=>{
   toast(`${ids.length===1?'המשימה הועברה':ids.length+' משימות הועברו'} אל ${destName(wid,pid)}`,()=>{prev.forEach(x=>put('tasks',x,1));render()});
 });
 
-const okUrl=u=>/^https?:\/\/\S+$/i.test(u||'');
+const okUrl=u=>{if(!/^https?:\/\//i.test(u||''))return false;try{new URL(u);return true}catch(e){return false}};
+// pasted links can carry invisible direction marks, spaces or surrounding text: keep just the address
+const cleanUrl=v=>{let u=String(v||'').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00A0]/g,'').trim();
+  const m=u.match(/https?:\/\/[^\s<>"']+/i);if(m)return m[0];
+  u=u.replace(/\s+/g,'');if(u&&/^[\w-]+(\.[\w-]+)+/.test(u))u='https://'+u;return u};
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u||''}};
 let pn=null;
 function openPin(id){
@@ -462,7 +466,7 @@ function openPin(id){
   pn=x?{...x,wid:w.id}:{isNew:true,id:uid(),title:'',url:'',wid:w.id};
   const pos=x?list.indexOf(x):list.length,n=x?list.length:list.length+1;
   $('#fPin').innerHTML=`<h2>${pn.isNew?'קישור חדש':'עריכת קישור'} · ${esc(w.name)}</h2>
-<label class="fld">קישור (אפשר להשאיר ריק ולכתוב רק טקסט)<input id="nU" type="url" inputmode="url" dir="ltr" value="${esc(pn.url)}" placeholder="https://"></label>
+<label class="fld">קישור (אפשר להשאיר ריק ולכתוב רק טקסט)<input id="nU" type="text" inputmode="url" autocomplete="off" dir="ltr" value="${esc(pn.url)}" placeholder="https://"></label>
 <label class="fld">שם שיופיע בסרגל<input id="nT" value="${esc(pn.title)}" placeholder="למשל: טופס הפניות"></label>
 <label class="fld">מיקום בסרגל<select id="nP">${Array.from({length:n},(_,i)=>`<option value="${i}" ${i===pos?'selected':''}>${i+1}</option>`).join('')}</select></label>
 <div class="foot">${pn.isNew?'':'<button class="btn warn" type="button" id="nDel">מחיקה</button>'}<div class="r"><button class="btn" type="button" data-close>ביטול</button><button class="btn pri" value="save">שמירה</button></div></div>`;
@@ -479,9 +483,8 @@ $('#fPin').addEventListener('click',e=>{
 });
 $('#fPin').addEventListener('submit',e=>{
   if(!e.submitter||e.submitter.value!=='save')return;
-  let url=$('#nU').value.trim(),title=$('#nT').value.trim();
-  if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
-  if(url&&!okUrl(url)){e.preventDefault();toast('הקישור לא תקין. בדקי שאין בו רווחים.');return}
+  let url=cleanUrl($('#nU').value),title=$('#nT').value.trim();
+  if(url&&!okUrl(url)){e.preventDefault();toast('לא הצלחתי לזהות כתובת אינטרנט בשדה הקישור.');return}
   if(!url&&!title){e.preventDefault();toast('צריך קישור או שם');return}
   if(!title)title=host(url);
   const w=W(pn.wid);if(!w)return;
