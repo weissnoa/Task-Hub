@@ -107,6 +107,18 @@ ul.list{list-style:none;margin:0;padding:0}
 .add{display:flex;gap:8px}
 .add input{flex:1;height:42px;padding:0 12px;border:1px dashed var(--line);border-radius:10px;background:none;font-size:16px}
 .add input:focus{border-style:solid;background:var(--paper)}
+.pins{--wc:var(--ink);display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 20px;padding:10px 12px;background:var(--paper);border:1px solid var(--line);border-inline-start:5px solid var(--wc);border-radius:12px}
+.pins[hidden]{display:none}
+.pins .lbl{font-size:13px;color:var(--mute);font-weight:600;margin-inline-end:2px}
+.pin{display:inline-flex;align-items:center;gap:2px;min-height:40px;max-width:100%;padding-inline:12px 4px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-weight:600}
+.pin a,.pin .t{display:inline-flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;min-height:38px}
+.pin a:hover{text-decoration:underline}
+.pin svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pin a svg{color:var(--p2)}.pin .t svg{color:var(--mute)}
+.pe{width:32px;height:32px;border:0;border-radius:50%;background:none;display:grid;place-items:center;color:var(--mute);flex:none}
+.pe:hover{background:var(--paper);color:var(--ink)}
+.pins .addpin{border-style:dashed;background:none;color:var(--mute);padding-inline:14px;cursor:pointer}
+.pins .addpin:hover{color:var(--ink);border-color:var(--ink)}
 .empty{padding:26px 20px;text-align:center;color:var(--mute);background:var(--paper);border:1px dashed var(--line);border-radius:14px;margin-bottom:20px}
 .note{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--line);font-size:14px;color:var(--mute)}
 dialog{width:min(580px,calc(100vw - 24px));max-height:calc(100vh - 32px);border:0;border-radius:18px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -162,12 +174,14 @@ dialog::backdrop{background:rgba(6,34,46,.45)}
 <nav class="tabs" id="tabs" aria-label="עולמות תוכן"></nav>
 <main>
   <div class="mh"><h2 id="vt"></h2><span id="vtools"></span><input class="search" id="q" type="search" placeholder="חיפוש משימה" aria-label="חיפוש"></div>
+  <div class="pins" id="pins" hidden aria-label="קישורים של עולם התוכן"></div>
   <p class="note" id="note" hidden></p>
   <div id="list"></div>
 </main>
 <dialog id="dEdit"><form class="dlg" id="fEdit" method="dialog"></form></dialog>
 <dialog id="dProj"><form class="dlg" id="fProj" method="dialog"></form></dialog>
 <dialog id="dMove"><form class="dlg" id="fMove" method="dialog"></form></dialog>
+<dialog id="dPin"><form class="dlg" id="fPin" method="dialog"></form></dialog>
 <dialog id="dWorld"><form class="dlg" id="fWorld" method="dialog"></form></dialog>
 <section id="auth" hidden><form class="authbox" id="fAuth" novalidate>
   <h1>האב משימות</h1>
@@ -197,6 +211,9 @@ const DEFW=[{id:'w-coord',name:'רכזות',color:'#e39a0b',order:1},{id:'w-inn'
 const IEDIT='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 const IDRAG='<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 const IMOVE='<svg viewBox="0 0 24 24"><path d="M4 7h11M11 3l4 4-4 4M20 17H9M13 13l-4 4 4 4"/></svg>';
+const ILINK='<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>';
+const INOTE='<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>';
+const IPEN='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 const IPLUS='<svg viewBox="0 0 24 24"><path d="M5 6h8M5 11h5M14 14v7M10.5 17.5h7"/></svg>';
 let TODAY=ymd(new Date());
 const S={worlds:[],projects:[],tasks:[],view:'',q:'',mode:'loading',note:'',addSub:null};
@@ -292,6 +309,9 @@ function render(){
   const w=v.startsWith('w:')?W(v.slice(2)):null;
   $('#vt').innerHTML=w?`<i style="background:${okColor(w.color)}"></i>${esc(w.name)}`:v==='done'?'משימות שהושלמו':v==='all'?'כל המשימות הפתוחות':'';
   $('#vtools').innerHTML=w?`<button class="btn pri" type="button" data-act="addp">+ פרויקט</button> <button class="btn" type="button" data-act="editw">עריכת העולם</button>`:'';
+  const pe=$('#pins');pe.hidden=!w||!!S.q;
+  if(w){pe.style.setProperty('--wc',okColor(w.color));
+    pe.innerHTML='<span class="lbl">קישורים</span>'+(w.pins||[]).map(x=>`<span class="pin">${okUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.url)}">${ILINK}${esc(x.title||host(x.url))}</a>`:`<span class="t">${INOTE}${esc(x.title)}</span>`}<button class="pe" type="button" data-pin="${esc(x.id)}" aria-label="עריכת ${esc(x.title||host(x.url))}" title="עריכה">${IPEN}</button></span>`).join('')+'<button class="pin addpin" type="button" data-addpin>+ הוספת קישור</button>'}
   $('#note').hidden=!S.note;
   $('#note').textContent=S.note;
   let h='';
@@ -432,6 +452,42 @@ $('#fMove').addEventListener('submit',e=>{
   ids.forEach(id=>{const t=T(id);if(!t)return;[t,...kids(t.id)].forEach(x=>{prev.push({...x});const n={...x,worldId:wid,projectId:pid||null};if(!x.parentId)delete n.order;put('tasks',n,1)})});
   S.view='w:'+wid;render();
   toast(`${ids.length===1?'המשימה הועברה':ids.length+' משימות הועברו'} אל ${destName(wid,pid)}`,()=>{prev.forEach(x=>put('tasks',x,1));render()});
+});
+
+const okUrl=u=>/^https?:\/\/\S+$/i.test(u||'');
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u||''}};
+let pn=null;
+function openPin(id){
+  const w=W(S.view.slice(2));if(!w)return;const list=w.pins||[],x=id&&list.find(p=>p.id===id);
+  pn=x?{...x,wid:w.id}:{isNew:true,id:uid(),title:'',url:'',wid:w.id};
+  const pos=x?list.indexOf(x):list.length,n=x?list.length:list.length+1;
+  $('#fPin').innerHTML=`<h2>${pn.isNew?'קישור חדש':'עריכת קישור'} · ${esc(w.name)}</h2>
+<label class="fld">קישור (אפשר להשאיר ריק ולכתוב רק טקסט)<input id="nU" type="url" inputmode="url" dir="ltr" value="${esc(pn.url)}" placeholder="https://"></label>
+<label class="fld">שם שיופיע בסרגל<input id="nT" value="${esc(pn.title)}" placeholder="למשל: טופס הפניות"></label>
+<label class="fld">מיקום בסרגל<select id="nP">${Array.from({length:n},(_,i)=>`<option value="${i}" ${i===pos?'selected':''}>${i+1}</option>`).join('')}</select></label>
+<div class="foot">${pn.isNew?'':'<button class="btn warn" type="button" id="nDel">מחיקה</button>'}<div class="r"><button class="btn" type="button" data-close>ביטול</button><button class="btn pri" value="save">שמירה</button></div></div>`;
+  $('#dPin').showModal();$('#nU').focus();
+}
+$('#pins').addEventListener('click',e=>{
+  if(e.target.closest('[data-addpin]')){openPin(null);return}
+  const b=e.target.closest('[data-pin]');if(b)openPin(b.dataset.pin);
+});
+$('#fPin').addEventListener('click',e=>{
+  if(!e.target.closest('#nDel'))return;const w=W(pn.wid);$('#dPin').close();if(!w)return;
+  const before=w.pins||[];put('worlds',{...w,pins:before.filter(p=>p.id!==pn.id)});
+  toast('הקישור הוסר',()=>{const cw=W(w.id);if(cw)put('worlds',{...cw,pins:before})});
+});
+$('#fPin').addEventListener('submit',e=>{
+  if(!e.submitter||e.submitter.value!=='save')return;
+  let url=$('#nU').value.trim(),title=$('#nT').value.trim();
+  if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
+  if(url&&!okUrl(url)){e.preventDefault();toast('הקישור לא תקין. בדקי שאין בו רווחים.');return}
+  if(!url&&!title){e.preventDefault();toast('צריך קישור או שם');return}
+  if(!title)title=host(url);
+  const w=W(pn.wid);if(!w)return;
+  const list=(w.pins||[]).filter(p=>p.id!==pn.id),pos=Math.min(+$('#nP').value||0,list.length);
+  list.splice(pos,0,{id:pn.id,title,url});
+  put('worlds',{...w,pins:list});
 });
 
 // project dialog
