@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>האב משימות</title>
+<meta name="theme-color" content="#06222e">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
+<script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"><\/script>')</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a calm desk tool for a clinician-manager with four areas of work
+   IDEA a ring binder with coloured tab dividers: one tab per area, project sheets inside
+   PICTURE the working table itself: project cards, task rows with priority, status and deadline cells
+   COLOUR ice ground, ink text, one colour per area on its tab and card edge, hot pink only for high priority and overdue
+   TYPE Rubik for headings and figures + Assistant for text (both Hebrew)
+   LAYOUT tabs row under the header; cards full width; on phone the three cells drop under the title */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--paper:light-dark(#ffffff,#0b2f3d);--ink:light-dark(#06222e,#e4f2f7);--mute:light-dark(#4b6672,#9db8c3);--line:light-dark(#c4dde6,#1c4757);--soft:light-dark(#f1f9fc,#0e3747);--hot:light-dark(#d1104f,#ff5c9a);--p2:light-dark(#0a6a94,#5cc3ee);--amb:light-dark(#8a5700,#f2b84b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Assistant,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.fig-n{font-family:Rubik,Assistant,sans-serif;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+:focus-visible{outline:3px solid var(--p2);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between;padding:clamp(22px,3vw,36px) max(4vw,16px) 18px;background:var(--ink);color:var(--bg)}
+.top h1{margin:0;font-size:clamp(32px,4.4vw,46px);line-height:1.05}
+.top p{margin:6px 0 0;opacity:.8}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:8px 30px}
+.fig-n{display:block;font-size:clamp(28px,3.6vw,40px);line-height:1;font-weight:700}
+.stat.hot .fig-n{color:#ff6fa5}
+.stat span:last-child{font-size:14px;opacity:.85;white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:12px max(4vw,16px);background:var(--bg);position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line)}
+.tab{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--paper);font-weight:600;white-space:nowrap}
+.tab:hover{border-color:var(--ink)}
+.tab[aria-current=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tab b{font-weight:600;opacity:.7;font-size:14px}
+.tab .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.tab.sep{margin-inline-start:14px}
+.tab.ghost{border-style:dashed;background:none;color:var(--mute)}
+main{max-width:1240px;margin:0 auto;padding:22px max(4vw,16px) 70px}
+.mh{display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center;margin-bottom:16px}
+.mh h2{margin:0;font-size:clamp(26px,3vw,34px);line-height:1.1;flex:1 1 auto;display:flex;align-items:center;gap:12px}
+.mh h2 i{width:16px;height:16px;border-radius:50%;flex:none}
+.search{height:44px;width:min(240px,100%);padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.warn{color:var(--hot)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.card{margin:0 0 20px;background:var(--paper);border:1px solid var(--line);border-top:5px solid var(--wc,var(--ink));border-radius:14px;overflow:hidden}
+.ch{display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.ch h3{margin:0;font-size:20px;line-height:1.2;flex:1}
+.ch b{color:var(--mute);font-weight:600;font-size:14px;white-space:nowrap}
+.pp{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
+.pp select{height:36px;padding:0 6px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:14px}
+@media(max-width:600px){.ch{flex-wrap:wrap}.ch h3{flex-basis:100%}}
+ul.list{list-style:none;margin:0;padding:0}
+.hdr,.task{display:grid;grid-template-columns:44px minmax(0,1fr) 118px 140px 150px 168px;gap:4px 8px;align-items:center;padding:6px 10px 6px 6px}
+.hdr{font-size:13px;color:var(--mute);font-weight:600;border-top:1px solid var(--line)}
+.task{border-top:1px solid var(--line);border-inline-start:4px solid transparent}
+.task.pr1{border-inline-start-color:var(--hot)}.task.pr2{border-inline-start-color:var(--p2)}
+.chk{width:24px;height:24px;margin:0 auto;accent-color:var(--ink);cursor:pointer}
+.main{padding:4px 0}
+.ttl{display:block;width:100%;padding:2px 0;border:0;background:none;text-align:start;font-size:17px;font-weight:600;line-height:1.35}
+.ttl:hover{text-decoration:underline;text-decoration-color:var(--line)}
+.sub .ttl{font-size:16px;font-weight:400}
+.tline{display:flex;align-items:flex-start;gap:4px}
+.tline .ttl{flex:1}
+.tg{flex:none;width:32px;height:32px;margin-inline-start:-6px;border:0;border-radius:8px;background:none;display:grid;place-items:center;color:var(--mute)}
+.tg:hover{background:var(--soft);color:var(--ink)}
+.tg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:no-preference){.tg svg{transition:transform .2s}}
+.tg[aria-expanded=false] svg{transform:rotate(90deg)}
+.fold{border:0;background:none;padding:0;color:var(--p2);font-weight:600;font-size:14px;white-space:nowrap}
+.fold:hover{text-decoration:underline}
+.is-done .ttl{text-decoration:line-through;color:var(--mute);font-weight:400}
+.meta{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--mute)}
+.meta span{white-space:nowrap}
+.cr{display:inline-flex;align-items:center;gap:6px;white-space:normal!important}
+.cr i{width:8px;height:8px;border-radius:50%;flex:none}
+.late{color:var(--hot);font-weight:700}.soon{color:var(--p2);font-weight:600}
+.lnk{color:var(--p2);font-weight:600;white-space:nowrap}
+.ctl{display:contents}
+.c>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.c select,.c input{width:100%;height:40px;padding:0 8px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:15px}
+.sp1{color:var(--hot);font-weight:700}.sp2{color:var(--p2);font-weight:600}.sp0{color:var(--mute)}
+.ss-doing{color:var(--p2);font-weight:600}.ss-wait{color:var(--amb);font-weight:600}.ss-stuck{color:var(--hot);font-weight:700}
+.c input.late-in{border-color:var(--hot);color:var(--hot);font-weight:600}
+.acts{display:flex;gap:2px;justify-content:flex-end}
+.ib{width:40px;height:40px;border:0;border-radius:10px;background:none;display:grid;place-items:center;color:var(--mute)}
+.ib:hover{background:var(--soft);color:var(--ink)}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sub{background:var(--soft)}
+.dh{cursor:grab;touch-action:none}
+.ib.dh svg{fill:currentColor;stroke:none}
+.acts .dh{order:3}
+.ch .dh{width:36px;height:36px;margin-inline-start:-8px}
+.dragging{position:relative;z-index:2;background:var(--paper);box-shadow:0 10px 28px rgba(6,34,46,.22);outline:2px solid var(--p2)}
+.is-drag,.is-drag *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.sub .main{padding-inline-start:16px;border-inline-start:2px solid var(--line)}
+.addrow{border-top:1px solid var(--line);padding:8px 10px}
+.addrow.sub{padding-inline-start:56px}
+.add{display:flex;gap:8px}
+.add input{flex:1;height:42px;padding:0 12px;border:1px dashed var(--line);border-radius:10px;background:none;font-size:16px}
+.add input:focus{border-style:solid;background:var(--paper)}
+.empty{padding:26px 20px;text-align:center;color:var(--mute);background:var(--paper);border:1px dashed var(--line);border-radius:14px;margin-bottom:20px}
+.note{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--line);font-size:14px;color:var(--mute)}
+dialog{width:min(580px,calc(100vw - 24px));max-height:calc(100vh - 32px);border:0;border-radius:18px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(6,34,46,.45)}
+.dlg{display:flex;flex-direction:column;gap:14px;padding:22px}
+.dlg h2{margin:0;font-size:24px}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600;color:var(--mute)}
+.fld input,.fld select,.fld textarea{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:16px;font-weight:400;color:var(--ink)}
+.fld textarea{height:96px;padding:8px 10px;resize:vertical}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding-top:6px}
+.foot .r{display:flex;gap:8px;margin-inline-start:auto}
+.cal{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-radius:12px;background:var(--soft)}
+.cal a{color:var(--ink)}
+.mvs{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0;max-height:260px;overflow:auto}
+.mvs legend{padding:0 4px}
+.mvs label{display:flex;align-items:center;gap:10px;min-height:40px;font-weight:400;color:var(--ink);font-size:16px;cursor:pointer}
+.mvs input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
+.cal span{flex-basis:100%;font-size:14px;color:var(--mute);align-self:center}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:36px;height:36px;border-radius:50%;border:3px solid transparent}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.hint{margin:0;font-size:14px;color:var(--mute)}
+.acct{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:8px;font-size:14px;opacity:.85}
+.acct button{border:0;background:none;color:inherit;text-decoration:underline;min-height:32px;padding:0}
+#auth{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:var(--bg);overflow:auto}
+#auth[hidden]{display:none}
+.authbox{width:min(400px,100%);display:flex;flex-direction:column;gap:14px;padding:28px;background:var(--paper);border:1px solid var(--line);border-top:6px solid var(--ink);border-radius:18px}
+.authbox h1{margin:0;font-size:34px;line-height:1.05}
+.authbox .btn{width:100%}
+.amsg{margin:0;min-height:1.5em;font-size:15px;color:var(--mute)}
+.amsg.err{color:var(--hot);font-weight:600}
+#toast{position:fixed;inset-inline:0;bottom:18px;margin:auto;width:max-content;max-width:calc(100vw - 32px);display:none;gap:14px;align-items:center;padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;z-index:9}
+#toast.on{display:flex}
+#toast button{border:0;background:none;color:#ff7aab;font-weight:700;min-height:36px}
+@media(prefers-reduced-motion:no-preference){.task.leaving{opacity:.3;transition:opacity .3s}}
+@media(max-width:760px){.hdr{display:none}
+.task{grid-template-columns:40px minmax(0,1fr);padding-block:8px}
+.chk{align-self:start;margin-top:6px}
+.ctl{display:grid;grid-column:2;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.c>span{position:static;width:auto;height:auto;clip-path:none;display:block;font-size:12px;color:var(--mute);font-weight:600}
+.acts{grid-column:2;justify-content:flex-start;margin-inline-start:-8px}
+.addrow.sub{padding-inline-start:30px}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px;width:100%}.stat span:last-child{white-space:normal;font-size:13px}.search{width:100%}}
+@media(max-width:430px){.ctl{grid-template-columns:1fr 1fr}.ctl .c:last-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>האב משימות</h1><p id="today"></p><p class="acct"><span id="who"></span><button id="out" type="button">יציאה</button></p></div>
+  <div class="stats" id="stats"></div>
+</header>
+<nav class="tabs" id="tabs" aria-label="עולמות תוכן"></nav>
+<main>
+  <div class="mh"><h2 id="vt"></h2><span id="vtools"></span><input class="search" id="q" type="search" placeholder="חיפוש משימה" aria-label="חיפוש"></div>
+  <p class="note" id="note" hidden></p>
+  <div id="list"></div>
+</main>
+<dialog id="dEdit"><form class="dlg" id="fEdit" method="dialog"></form></dialog>
+<dialog id="dProj"><form class="dlg" id="fProj" method="dialog"></form></dialog>
+<dialog id="dMove"><form class="dlg" id="fMove" method="dialog"></form></dialog>
+<dialog id="dWorld"><form class="dlg" id="fWorld" method="dialog"></form></dialog>
+<section id="auth" hidden><form class="authbox" id="fAuth" novalidate>
+  <h1>האב משימות</h1>
+  <p class="hint" id="aHint">כניסה לחשבון שלך</p>
+  <label class="fld">אימייל<input id="aE" type="email" autocomplete="email" inputmode="email" required></label>
+  <label class="fld">סיסמה (לפחות 6 תווים)<input id="aP" type="password" autocomplete="current-password" minlength="6" required></label>
+  <button class="btn pri" type="submit" value="save" id="aGo">כניסה</button>
+  <button class="btn" type="button" id="aMode">אין לי חשבון עדיין: הרשמה</button>
+  <p class="amsg" id="aMsg" role="status"></p>
+</form></section>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo" type="button">ביטול</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return ymd(d)};
+const okColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#7f97a1';
+const COLORS=['#e39a0b','#0a8fc4','#13997a','#6a5bd8','#e0145f','#d2541f','#4b6672'];
+const PR={1:'גבוהה',2:'בינונית',3:'נמוכה'};
+const ST=[['todo','לא התחיל'],['doing','בתהליך'],['wait','ממתין לאחרים'],['stuck','תקוע']];
+const stKey=k=>(ST.find(x=>x[0]===k)||ST[0])[0];
+const DEFW=[{id:'w-coord',name:'רכזות',color:'#e39a0b',order:1},{id:'w-inn',name:'חדשנות וטכנולוגיה',color:'#0a8fc4',order:2},{id:'w-intern',name:'התמחות',color:'#13997a',order:3},{id:'w-personal',name:'אישי',color:'#6a5bd8',order:4}];
+const IEDIT='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+const IDRAG='<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+const IMOVE='<svg viewBox="0 0 24 24"><path d="M4 7h11M11 3l4 4-4 4M20 17H9M13 13l-4 4 4 4"/></svg>';
+const IPLUS='<svg viewBox="0 0 24 24"><path d="M5 6h8M5 11h5M14 14v7M10.5 17.5h7"/></svg>';
+let TODAY=ymd(new Date());
+const S={worlds:[],projects:[],tasks:[],view:'',q:'',mode:'loading',note:'',addSub:null};
+let db=null;
+const LS='taskhub2.data',LV='taskhub2.view';
+try{S.view=localStorage.getItem(LV)||''}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({worlds:S.worlds,projects:S.projects,tasks:S.tasks}))}catch(e){}};
+const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.worlds=j.worlds||[];S.projects=j.projects||[];S.tasks=j.tasks||[]}}catch(e){}if(!S.worlds.length)S.worlds=DEFW.map(w=>({...w}))};
+const chains={};
+const fail=e=>toast(e&&e.code==='quota_exceeded'?'אין מקום לשמור עוד. כדאי למחוק משימות ישנות שהושלמו.':'השמירה נכשלה. נסי שוב בעוד רגע.');
+const PEND={};
+function queue(k,fn){PEND[k]=(PEND[k]||0)+1;chains[k]=(chains[k]||Promise.resolve()).then(fn).catch(fail).finally(()=>{PEND[k]--})}
+function put(col,obj,quiet){
+  const a=S[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);
+  if(!quiet)render();
+  if(S.mode==='local'){saveLocal();return}
+  if(!db)return;const {id,...body}=obj;
+  queue(col+'/'+id,()=>db.collection(col).doc(id).set(JSON.parse(JSON.stringify(body))));
+}
+function del(col,id){
+  S[col]=S[col].filter(x=>x.id!==id);render();
+  if(S.mode==='local'){saveLocal();return}
+  if(!db)return;queue(col+'/'+id,()=>db.collection(col).doc(id).delete());
+}
+const W=id=>S.worlds.find(w=>w.id===id),P=id=>S.projects.find(p=>p.id===id),T=id=>S.tasks.find(t=>t.id===id);
+const kids=id=>S.tasks.filter(t=>t.parentId===id);
+const wsorted=()=>S.worlds.slice().sort((a,b)=>(a.order||0)-(b.order||0));
+const pbase=(a,b)=>((a.priority||4)-(b.priority||4))||((a.created||0)-(b.created||0));
+function sortSibs(l,base){return l.sort(base||cmp).sort((a,b)=>(a.order??1e9)-(b.order??1e9))}
+const projs=wid=>sortSibs(S.projects.filter(p=>p.worldId===wid),pbase);
+const gkey=t=>'T:'+t.worldId+'|'+(t.projectId||'')+'|'+(t.parentId||'');
+function reposition(col,item,sibs,base){
+  if(!sibs.some(x=>x.order!=null))return false;
+  const rest=sortSibs(sibs.filter(x=>x.id!==item.id),base),pr=item.priority||4,k=rest.findIndex(x=>(x.priority||4)>pr);
+  rest.splice(k<0?rest.length:k,0,item);
+  rest.forEach((x,j)=>{if(x.order!==j+1||x===item)put(col,{...x,order:j+1},1)});
+  return true;
+}
+const ppr=t=>{const p=P(t.projectId);return p&&p.priority||4};
+const open=()=>S.tasks.filter(t=>!t.done);
+const crumb=t=>{const w=W(t.worldId),p=P(t.projectId),par=T(t.parentId);return [w&&w.name,p&&p.name,par&&par.title].filter(Boolean).join(' › ')};
+const cmp=(a,b)=>((a.priority||4)-(b.priority||4))||(ppr(a)-ppr(b))||((a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:0)||((a.created||0)-(b.created||0));
+
+let tT=0,undoFn=null;
+function toast(m,u){$('#tMsg').textContent=m;undoFn=u||null;$('#tUndo').hidden=!u;$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
+$('#tUndo').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').classList.remove('on')});
+
+function row(t,o={}){
+  const ks=kids(t.id),kd=ks.filter(k=>k.done).length,late=!t.done&&t.due&&t.due<TODAY,m=[];
+  if(o.crumb){const w=W(t.worldId);m.push(`<span class="cr"><i style="background:${okColor(w&&w.color)}"></i>${esc(crumb(t))}</span>`)}
+  if(t.owner)m.push(`<span>באחריות: ${esc(t.owner)}</span>`);
+  if(late)m.push('<span class="late">באיחור</span>');else if(!t.done&&t.due&&t.due<=addDays(TODAY,1))m.push(`<span class="soon">${t.due===TODAY?'להיום':'למחר'}</span>`);
+  const ko=ks.length-kd,fo=ko&&!t.done&&!o.flat;
+  if(ks.length)m.push(fo?`<button class="fold" type="button" data-act="fold">${kd}/${ks.length} תתי־משימות הושלמו · ${t.collapsed?'הצגה':'צמצום'}</button>`:`<span>${kd}/${ks.length} תתי־משימות הושלמו</span>`);
+  if(t.done&&t.doneAt)m.push(`<span>הושלמה ב־${esc(new Date(t.doneAt).toLocaleDateString('he-IL',{day:'numeric',month:'short'}))}</span>`);
+  const L=(t.notes||'').match(/https:\/\/[^\s<>"']+/g)||[];
+  L.slice(0,3).forEach((u,i)=>m.push(`<a class="lnk" href="${esc(u)}" target="_blank" rel="noopener">${L.length>1?'קישור '+(i+1):'קישור'}</a>`));
+  if(t.notes&&!L.length)m.push('<span>יש הערות</span>');
+  const s=stKey(t.status),p=[1,2,3].includes(t.priority)?t.priority:0;
+  return `<li class="task pr${p}${t.parentId?' sub':''}${t.done?' is-done':''}" data-id="${esc(t.id)}"${o.drag&&!t.done?` data-g="${esc(gkey(t))}"`:''}${t.parentId?` data-par="${esc(t.parentId)}"`:''}>
+<input type="checkbox" class="chk" data-act="done" ${t.done?'checked':''} aria-label="${t.done?'החזרה לפתוחות':'סימון כהושלמה'}">
+<div class="main"><div class="tline">${fo?`<button class="tg" type="button" data-act="fold" aria-expanded="${!t.collapsed}" aria-label="${t.collapsed?'הצגת':'צמצום'} ${ko} תתי־משימות" title="${t.collapsed?'הצגת תתי־משימות':'צמצום תתי־משימות'}"><svg viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></svg></button>`:''}<button class="ttl" type="button" data-act="edit">${esc(t.title)}</button></div>${m.length?`<div class="meta">${m.join('')}</div>`:''}</div>
+<div class="ctl"><label class="c"><span>תעדוף</span><select data-f="priority" class="sp${p}"><option value="">לא נקבע</option>${[1,2,3].map(n=>`<option value="${n}" ${p===n?'selected':''}>${PR[n]}</option>`).join('')}</select></label>
+<label class="c"><span>סטטוס</span><select data-f="status" class="ss-${s}">${ST.map(([k,l])=>`<option value="${k}" ${s===k?'selected':''}>${l}</option>`).join('')}</select></label>
+<label class="c"><span>דד־ליין</span><input type="date" data-f="due" value="${esc(t.due||'')}" class="${late?'late-in':''}"></label></div>
+<div class="acts">${o.drag&&!t.done?`<button class="ib dh" type="button" aria-label="שינוי סדר: גרירה, או חץ למעלה ולמטה" title="גררי כדי לשנות את הסדר">${IDRAG}</button>`:''}${!t.parentId&&!t.done?`<button class="ib" type="button" data-act="sub" title="הוספת תת־משימה" aria-label="הוספת תת־משימה">${IPLUS}</button>`:''}${!t.parentId&&!t.done?`<button class="ib" type="button" data-act="move" title="העברה לפרויקט או לעולם אחר" aria-label="העברה לפרויקט או לעולם אחר">${IMOVE}</button>`:''}<button class="ib" type="button" data-act="edit" title="עריכה" aria-label="עריכה">${IEDIT}</button></div></li>`;
+}
+const HDR='<li class="hdr" aria-hidden="true"><span></span><span>משימה</span><span>תעדוף</span><span>סטטוס</span><span>דד־ליין</span><span></span></li>';
+function addForm(c,ph,sub){
+  const k='a-'+(c.parent||c.p||c.w);
+  return `<li class="addrow${sub?' sub':''}"${c.parent?` data-par="${esc(c.parent)}"`:''}><form class="add" data-w="${esc(c.w||'')}" data-p="${esc(c.p||'')}" data-parent="${esc(c.parent||'')}"><input data-keep="${esc(k)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" required><button class="btn" type="submit">הוספה</button>${sub?'<button class="btn" type="button" data-act="nosub">סגירה</button>':''}</form></li>`;
+}
+function tree(ts,o={}){
+  const dg=!o.crumb;
+  return (dg?sortSibs(ts):ts.sort(cmp)).map(t=>row(t,{...o,drag:dg})+(t.collapsed?'':sortSibs(kids(t.id).filter(k=>!k.done)).map(k=>row(k,{drag:dg})).join(''))
+    +(S.addSub===t.id?addForm({parent:t.id},'תת־משימה חדשה ל"'+t.title+'"',true):'')).join('');
+}
+const card=(head,ts,c,color,o,at='')=>`<section class="card"${at} style="--wc:${okColor(color)}">${head}<ul class="list">${ts.length?HDR:''}${tree(ts,o)}${c?addForm(c,'+ משימה חדשה'):''}</ul></section>`;
+const cnt=f=>S.tasks.filter(t=>!t.done&&f(t)).length;
+
+function render(){
+  if(drag)return;
+  const a=document.activeElement,ak=a&&a.dataset&&a.dataset.keep,vals={};
+  $$('[data-keep]').forEach(i=>{vals[i.dataset.keep]=i.value});
+  $('#today').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const o=open(),wk=Date.now()-7*864e5;
+  $('#stats').innerHTML=[['פתוחות',o.length,''],['באיחור',o.filter(t=>t.due&&t.due<TODAY).length,'hot'],['עדיפות גבוהה',o.filter(t=>t.priority===1).length,''],['הושלמו השבוע',S.tasks.filter(t=>t.done&&(t.doneAt||0)>wk).length,'']].map(([l,n,c])=>`<div class="stat ${c&&n?c:''}"><span class="fig-n">${n}</span><span>${l}</span></div>`).join('');
+  const ws=wsorted();
+  if(S.mode!=='loading'&&!(S.view==='all'||S.view==='done'||(S.view.startsWith('w:')&&W(S.view.slice(2))))){const f=ws.find(w=>cnt(t=>t.worldId===w.id))||ws[0];S.view=f?'w:'+f.id:'all'}
+  const v=S.view;try{localStorage.setItem(LV,v)}catch(e){}
+  $('#tabs').innerHTML=ws.map(w=>`<button class="tab" data-v="w:${esc(w.id)}" aria-current="${v==='w:'+w.id}"><span class="dot" style="background:${okColor(w.color)}"></span>${esc(w.name)}<b>${cnt(t=>t.worldId===w.id)}</b></button>`).join('')
+    +`<button class="tab ghost" data-act="addw" title="עולם תוכן חדש">+ עולם</button><button class="tab sep" data-v="all" aria-current="${v==='all'}">כל הפתוחות<b>${o.length}</b></button><button class="tab" data-v="done" aria-current="${v==='done'}">הושלמו<b>${S.tasks.length-o.length}</b></button>`;
+  const w=v.startsWith('w:')?W(v.slice(2)):null;
+  $('#vt').innerHTML=w?`<i style="background:${okColor(w.color)}"></i>${esc(w.name)}`:v==='done'?'משימות שהושלמו':v==='all'?'כל המשימות הפתוחות':'';
+  $('#vtools').innerHTML=w?`<button class="btn pri" type="button" data-act="addp">+ פרויקט</button> <button class="btn" type="button" data-act="editw">עריכת העולם</button>`:'';
+  $('#note').hidden=!S.note;
+  $('#note').textContent=S.note;
+  let h='';
+  if(S.mode==='loading')h='<div class="empty">טוען משימות…</div>';
+  else if(S.q){
+    const q=S.q.toLowerCase(),r=S.tasks.filter(t=>(v==='done')===!!t.done&&[t.title,t.notes,t.owner].join(' ').toLowerCase().includes(q)).sort(cmp);
+    h=r.length?card(`<div class="ch"><h3>תוצאות חיפוש</h3><b>${r.length}</b></div>`,[],null,'#4b6672').replace('</ul>',r.map(t=>row(t,{crumb:1,flat:1})).join('')+'</ul>'):'<div class="empty">לא נמצאו משימות בחיפוש.</div>';
+  } else if(v==='done'){
+    const d=S.tasks.filter(t=>t.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+    h=d.length?`<section class="card" style="--wc:#4b6672"><ul class="list">${HDR}${d.map(t=>row(t,{crumb:1,flat:1})).join('')}</ul></section><p class="hint">ביטול הסימון מחזיר את המשימה לרשימה הפתוחה.</p>`:'<div class="empty">עוד לא סומנו משימות שהושלמו.</div>';
+  } else if(v==='all'){
+    const top=o.filter(t=>!t.parentId||!T(t.parentId)||T(t.parentId).done);
+    h=top.length?card('',top,null,'#06222e',{crumb:1}):'<div class="empty">אין משימות פתוחות. כל הכבוד.</div>';
+  } else if(w){
+    const top=o.filter(t=>t.worldId===w.id&&!t.parentId),ps=projs(w.id);
+    const gen={o:w.gOrder??0,h:card(`<div class="ch"><button class="ib dh" type="button" aria-label="שינוי מיקום המשימות הכלליות: גרירה, או חץ למעלה ולמטה" title="גררי כדי לשנות את המיקום">${IDRAG}</button><h3>משימות כלליות</h3><b>${cnt(t=>t.worldId===w.id&&!t.projectId)} פתוחות</b></div>`,top.filter(t=>!t.projectId),{w:w.id},w.color,undefined,` data-g="P:${esc(w.id)}" data-gen="${esc(w.id)}"`)};
+    h=[...ps.map(p=>({o:p.order??1e9,h:card(`<div class="ch"><button class="ib dh" type="button" aria-label="שינוי סדר הפרויקט: גרירה, או חץ למעלה ולמטה" title="גררי כדי לשנות את סדר הפרויקטים">${IDRAG}</button><h3>${esc(p.name)}</h3><b>${cnt(t=>t.projectId===p.id)} פתוחות</b><label class="pp">תעדוף פרויקט<select data-pp="${esc(p.id)}" class="sp${[1,2,3].includes(p.priority)?p.priority:0}"><option value="">לא נקבע</option>${[1,2,3].map(n=>`<option value="${n}" ${p.priority===n?'selected':''}>${PR[n]}</option>`).join('')}</select></label><button class="btn sm" type="button" data-act="editp" data-pid="${esc(p.id)}">עריכה</button></div>`,top.filter(t=>t.projectId===p.id),{w:w.id,p:p.id},w.color,undefined,` data-g="P:${esc(w.id)}" data-pid="${esc(p.id)}"`)})),gen].sort((a,b)=>a.o-b.o).map(x=>x.h).join('')
+     +(ps.length?'':'<p class="hint">אין עדיין פרויקטים בעולם הזה. "+ פרויקט" למעלה פותח אחד.</p>');
+  }
+  $('#list').innerHTML=h;
+  $$('[data-keep]').forEach(i=>{if(vals[i.dataset.keep])i.value=vals[i.dataset.keep]});
+  if(ak){const n=document.querySelector(`[data-keep="${CSS.escape(ak)}"]`);if(n)n.focus()}
+}
+
+$('#tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-v]');if(b){S.view=b.dataset.v;S.addSub=null;render();return}
+  if(e.target.closest('[data-act=addw]'))openWorld(null);
+});
+$('#vtools').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const wid=S.view.slice(2);
+  if(b.dataset.act==='addp')openProj(null,wid);else if(b.dataset.act==='editw')openWorld(wid);
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value.trim();render()});
+
+function setDone(t,on,li){
+  const go=()=>{
+    if(on){
+      const ch=kids(t.id).filter(k=>!k.done),prev=[t,...ch].map(x=>({...x})),now=Date.now();
+      ch.forEach(k=>put('tasks',{...k,done:true,doneAt:now},1));put('tasks',{...t,done:true,doneAt:now});
+      toast(ch.length?`הושלמה יחד עם ${ch.length} תתי־משימות, ועברה לרשימת "הושלמו"`:'הושלמה ועברה לרשימת "הושלמו"',()=>{prev.forEach(x=>put('tasks',x,1));render()});
+    } else {
+      const par=T(t.parentId);if(par&&par.done)put('tasks',{...par,done:false,doneAt:null},1);
+      put('tasks',{...t,done:false,doneAt:null});toast('הוחזרה לרשימה הפתוחה');
+    }
+  };
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(li&&!reduce){li.classList.add('leaving');setTimeout(go,280)}else go();
+}
+$('#list').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='editp'){openProj(b.dataset.pid);return}
+  if(a==='nosub'){S.addSub=null;render();return}
+  const li=b.closest('.task');if(!li)return;const t=T(li.dataset.id);if(!t)return;
+  if(a==='edit')openEdit(t.id);
+  else if(a==='move')openMove(t.id);
+  else if(a==='fold'){put('tasks',{...t,collapsed:!t.collapsed});const n=document.querySelector(`.task[data-id="${CSS.escape(t.id)}"] .tg`);if(n)n.focus()}
+  else if(a==='sub'){S.addSub=t.id;if(t.collapsed)put('tasks',{...t,collapsed:false},1);render();const n=document.querySelector(`[data-keep="${CSS.escape('a-'+t.id)}"]`);if(n)n.focus()}
+});
+$('#list').addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.pp){const p=P(el.dataset.pp);if(p){const np={...p,priority:el.value?+el.value:null};if(reposition('projects',np,S.projects.filter(x=>x.worldId===p.worldId),pbase)){const w=W(p.worldId);if(w&&w.gOrder!=null){const ps=projs(w.id),k=Math.min(w.gOrder-1,ps.length);ps.forEach((x,j)=>{const o=j<k?j+1:j+2;if(x.order!==o)put('projects',{...x,order:o},1)});put('worlds',{...w,gOrder:k+1},1)}render()}else put('projects',np);toast('הפרויקט הוזז לפי התעדוף. אפשר לגרור כדי לשנות את הסדר')}return}
+  const li=el.closest('.task');if(!li)return;const t=T(li.dataset.id);if(!t)return;
+  if(el.dataset.act==='done'){setDone(t,el.checked,li);return}
+  const f=el.dataset.f;if(!f)return;let v=el.value;
+  if(f==='priority'){v=v?+v:null;if(!t.done){const nt={...t,priority:v};if(reposition('tasks',nt,S.tasks.filter(x=>!x.done&&gkey(x)===gkey(t)),cmp)){render();return}}}if(f==='due')v=v||null;if(f==='status')v=stKey(v);
+  put('tasks',{...t,[f]:v});
+});
+$('#list').addEventListener('submit',e=>{
+  const fm=e.target.closest('form.add');if(!fm)return;e.preventDefault();
+  const inp=fm.querySelector('input'),title=inp.value.trim();if(!title)return;inp.value='';
+  const par=fm.dataset.parent?T(fm.dataset.parent):null;
+  put('tasks',{id:uid(),title,worldId:par?par.worldId:fm.dataset.w,projectId:par?(par.projectId||null):(fm.dataset.p||null),parentId:par?par.id:null,priority:null,status:'todo',due:null,owner:'',notes:'',done:false,doneAt:null,created:Date.now()});
+});
+$('#list').addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.closest('.addrow.sub')){S.addSub=null;render()}});
+
+// task dialog
+let draft=null;
+function outlook(d){
+  const q=new URLSearchParams({path:'/calendar/action/compose',rru:'addevent',subject:d.title||'',body:[d.notes||'',crumb(d)].filter(Boolean).join('\n')});
+  return 'https://outlook.office.com/calendar/0/deeplink/compose?'+q.toString();
+}
+function gcal(d){
+  const q=new URLSearchParams({action:'TEMPLATE',text:d.title||'',details:[d.notes||'',crumb(d)].filter(Boolean).join('\n')});
+  if(d.due){const x=d.due.replace(/-/g,'');q.set('dates',x+'T090000/'+x+'T100000')}
+  return 'https://calendar.google.com/calendar/render?'+q.toString();
+}
+function editForm(){
+  const d=draft,par=T(d.parentId),p=[1,2,3].includes(d.priority)?d.priority:0;
+  $('#fEdit').innerHTML=`<h2>עריכת משימה</h2>
+<label class="fld">כותרת<input id="eT" value="${esc(d.title)}" required></label>
+${par?`<p class="hint">תת־משימה של: ${esc(par.title)}</p>`:`<label class="fld">עולם ופרויקט<select id="eL">${wsorted().map(w=>`<optgroup label="${esc(w.name)}"><option value="${esc(w.id)}|" ${d.worldId===w.id&&!d.projectId?'selected':''}>${esc(w.name)} · משימות כלליות</option>${projs(w.id).map(x=>`<option value="${esc(w.id)}|${esc(x.id)}" ${d.projectId===x.id?'selected':''}>${esc(w.name)} › ${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`}
+<div class="row2"><label class="fld">תעדוף<select id="eR"><option value="">לא נקבע</option>${[1,2,3].map(n=>`<option value="${n}" ${p===n?'selected':''}>${PR[n]}</option>`).join('')}</select></label>
+<label class="fld">סטטוס<select id="eS">${ST.map(([k,l])=>`<option value="${k}" ${stKey(d.status)===k?'selected':''}>${l}</option>`).join('')}</select></label>
+<label class="fld">דד־ליין<input id="eD" type="date" value="${esc(d.due||'')}"></label></div>
+<label class="fld">באחריות<input id="eO" value="${esc(d.owner||'')}" placeholder="למשל: יפתח"></label>
+<label class="fld">הערות וקישורים<textarea id="eN">${esc(d.notes||'')}</textarea></label>
+<div class="cal"><span>קביעת פגישה על המשימה:</span><a class="btn" href="${esc(outlook(d))}" target="_blank" rel="noopener">Outlook</a><a class="btn" href="${esc(gcal(d))}" target="_blank" rel="noopener">יומן Google</a></div>
+<div class="foot"><button class="btn warn" type="button" id="eDel">מחיקה</button><div class="r"><button class="btn" type="button" data-close>ביטול</button><button class="btn pri" value="save">שמירה</button></div></div>`;
+}
+function openEdit(id){const t=T(id);if(!t)return;draft={...t};editForm();$('#dEdit').showModal()}
+$('#fEdit').addEventListener('click',e=>{
+  if(!e.target.closest('#eDel'))return;
+  const t=T(draft.id);$('#dEdit').close();if(!t)return;
+  const ch=kids(t.id).map(x=>({...x}));ch.forEach(k=>del('tasks',k.id));del('tasks',t.id);
+  toast(ch.length?`המשימה ו-${ch.length} תתי־משימות נמחקו`:'המשימה נמחקה',()=>{put('tasks',t,1);ch.forEach(k=>put('tasks',k,1));render()});
+});
+$('#fEdit').addEventListener('submit',e=>{
+  if(!e.submitter||e.submitter.value!=='save')return;
+  const title=$('#eT').value.trim();if(!title){e.preventDefault();return}
+  const t={...draft,title,priority:$('#eR').value?+$('#eR').value:null,status:stKey($('#eS').value),due:$('#eD').value||null,owner:$('#eO').value.trim(),notes:$('#eN').value};
+  if($('#eL')){const [wid,pid]=$('#eL').value.split('|');t.worldId=wid;t.projectId=pid||null;
+    kids(t.id).forEach(k=>{if(k.worldId!==t.worldId||k.projectId!==t.projectId)put('tasks',{...k,worldId:t.worldId,projectId:t.projectId},1)})}
+  put('tasks',t);
+});
+
+// move dialog
+let mv=null;
+const destName=(wid,pid)=>{const w=W(wid),p=P(pid);return (w?w.name:'')+(p?' › '+p.name:' · משימות כלליות')};
+function openMove(id){
+  const t=T(id);if(!t)return;mv={id};
+  const sib=sortSibs(S.tasks.filter(x=>!x.done&&!x.parentId&&x.worldId===t.worldId&&(x.projectId||null)===(t.projectId||null)));
+  $('#fMove').innerHTML=`<h2>העברת משימות</h2>
+<p class="hint">כרגע ב: ${esc(destName(t.worldId,t.projectId))}</p>
+<label class="fld">לאן להעביר<select id="mvTo">${wsorted().map(w=>`<optgroup label="${esc(w.name)}"><option value="${esc(w.id)}|">${esc(w.name)} · משימות כלליות</option>${projs(w.id).map(x=>`<option value="${esc(w.id)}|${esc(x.id)}">${esc(w.name)} › ${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+${sib.length>1?`<fieldset class="fld mvs"><legend>אילו משימות להעביר (אפשר לסמן כמה)</legend>${sib.map(x=>`<label><input type="checkbox" value="${esc(x.id)}" ${x.id===id?'checked':''}>${esc(x.title)}</label>`).join('')}</fieldset>`:''}
+<p class="hint">תתי־המשימות עוברות יחד עם המשימה שלהן.</p>
+<div class="foot"><div class="r"><button class="btn" type="button" data-close>ביטול</button><button class="btn pri" value="save">העברה</button></div></div>`;
+  const cur=t.worldId+'|'+(t.projectId||''),opts=[...$('#mvTo').options],i=opts.findIndex(o=>o.value===cur);
+  $('#mvTo').selectedIndex=opts.length>1?(i===0?1:0):0;
+  $('#dMove').showModal();$('#mvTo').focus();
+}
+$('#fMove').addEventListener('submit',e=>{
+  if(!e.submitter||e.submitter.value!=='save')return;
+  const [wid,pid]=$('#mvTo').value.split('|');
+  const ids=$('#fMove .mvs')?$$('#fMove .mvs input:checked').map(i=>i.value):[mv.id];
+  if(!ids.length){e.preventDefault();toast('לא סומנה אף משימה להעברה');return}
+  const prev=[];
+  ids.forEach(id=>{const t=T(id);if(!t)return;[t,...kids(t.id)].forEach(x=>{prev.push({...x});const n={...x,worldId:wid,projectId:pid||null};if(!x.parentId)delete n.order;put('tasks',n,1)})});
+  S.view='w:'+wid;render();
+  toast(`${ids.length===1?'המשימה הועברה':ids.length+' משימות הועברו'} אל ${destName(wid,pid)}`,()=>{prev.forEach(x=>put('tasks',x,1));render()});
+});
+
+// project dialog
+let pd=null;
+function openProj(id,wid){
+  const p=id&&P(id);pd=p?{...p}:{isNew:true,id:uid(),name:'',worldId:wid,created:Date.now()};
+  $('#fProj').innerHTML=`<h2>${pd.isNew?'פרויקט חדש':'עריכת פרויקט'}</h2>
+<label class="fld">שם הפרויקט<input id="pN" value="${esc(pd.name)}" required></label>
+<label class="fld">תעדוף הפרויקט<select id="pR"><option value="">לא נקבע</option>${[1,2,3].map(n=>`<option value="${n}" ${pd.priority===n?'selected':''}>${PR[n]}</option>`).join('')}</select></label>
+<label class="fld">עולם תוכן<select id="pW">${wsorted().map(w=>`<option value="${esc(w.id)}" ${w.id===pd.worldId?'selected':''}>${esc(w.name)}</option>`).join('')}</select></label>
+${pd.isNew?'':'<p class="hint">מחיקת פרויקט משאירה את המשימות שלו, תחת "משימות כלליות".</p>'}
+<div class="foot">${pd.isNew?'':'<button class="btn warn" type="button" id="pDel">מחיקת הפרויקט</button>'}<div class="r"><button class="btn" type="button" data-close>ביטול</button><button class="btn pri" value="save">שמירה</button></div></div>`;
+  $('#dProj').showModal();$('#pN').focus();
+}
+$('#fProj').addEventListener('click',e=>{
+  if(!e.target.closest('#pDel'))return;const p=P(pd.id);$('#dProj').close();if(!p)return;
+  const moved=S.tasks.filter(t=>t.projectId===p.id).map(t=>({...t}));
+  moved.forEach(t=>put('tasks',{...t,projectId:null},1));del('projects',p.id);
+  toast('הפרויקט נמחק',()=>{put('projects',p,1);moved.forEach(t=>put('tasks',t,1));render()});
+});
+$('#fProj').addEventListener('submit',e=>{
+  if(!e.submitter||e.submitter.value!=='save')return;
+  const n=$('#pN').value.trim();if(!n){e.preventDefault();return}
+  const {isNew,...p}=pd;p.name=n;p.worldId=$('#pW').value;p.priority=$('#pR').value?+$('#pR').value:null;
+  if(!isNew)S.tasks.filter(t=>t.projectId===p.id&&t.worldId!==p.worldId).forEach(t=>put('tasks',{...t,worldId:p.worldId},1));
+  put('projects',p);if(p.worldId!==S.view.slice(2)){S.view='w:'+p.worldId;render()}
+});
+
+// world dialog
+let wd=null;
+function worldForm(){
+  const used=!wd.isNew&&(S.projects.some(p=>p.worldId===wd.id)||S.tasks.some(t=>t.worldId===wd.id));
+  $('#fWorld').innerHTML=`<h2>${wd.isNew?'עולם תוכן חדש':'עריכת עולם תוכן'}</h2>
+<label class="fld">שם<input id="wN" value="${esc(wd.name)}" required></label>
+<div class="fld">צבע<div class="sw">${COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="צבע ${c}" aria-pressed="${c===wd.color}"></button>`).join('')}</div></div>
+${used?'<p class="hint">אפשר למחוק עולם רק אחרי שמעבירים או מוחקים את הפרויקטים והמשימות שבו.</p>':''}
+<div class="foot">${wd.isNew||used?'':'<button class="btn warn" type="button" id="wDel">מחיקת העולם</button>'}<div class="r"><button class="btn" type="button" data-close>ביטול</button><button class="btn pri" value="save">שמירה</button></div></div>`;
+}
+function openWorld(id){
+  const w=id&&W(id),mx=Math.max(0,...S.worlds.map(x=>x.order||0));
+  wd=w?{...w}:{isNew:true,id:uid(),name:'',color:COLORS[S.worlds.length%COLORS.length],order:mx+1};
+  worldForm();$('#dWorld').showModal();
+}
+$('#fWorld').addEventListener('click',e=>{
+  const c=e.target.closest('[data-c]');if(c){wd.name=$('#wN').value;wd.color=c.dataset.c;worldForm();return}
+  if(e.target.closest('#wDel')){const w=W(wd.id);$('#dWorld').close();if(!w)return;S.view='';del('worlds',w.id);toast('העולם נמחק',()=>put('worlds',w))}
+});
+$('#fWorld').addEventListener('submit',e=>{
+  if(!e.submitter||e.submitter.value!=='save')return;
+  const n=$('#wN').value.trim();if(!n){e.preventDefault();return}
+  const {isNew,...w}=wd;w.name=n;if(isNew)S.view='w:'+w.id;put('worlds',w);
+});
+
+// add and save work by click/Enter in script, not by the browser's form submission
+function fakeSubmit(f,btn){const ev=new Event('submit',{bubbles:true,cancelable:true});Object.defineProperty(ev,'submitter',{value:btn||null});f.dispatchEvent(ev);return ev.defaultPrevented}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!b.form||b.type!=='submit')return;
+  e.preventDefault();const blocked=fakeSubmit(b.form,b),d=b.closest('dialog');if(d&&!blocked&&b.value==='save')d.close();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||e.shiftKey)return;const t=e.target;
+  if(!t||t.tagName!=='INPUT'||!t.form||['checkbox','button','submit'].includes(t.type))return;
+  const b=t.form.querySelector('button[value=save]')||t.form.querySelector('.add button[type=submit]');if(!b)return;
+  e.preventDefault();b.click();
+});
+let drag=null;
+const block=el=>{const b=[el];if(el.dataset.id){let n=el.nextElementSibling;while(n&&n.dataset.par===el.dataset.id){b.push(n);n=n.nextElementSibling}}return b};
+function saveOrder(par,g){
+  [...par.children].filter(x=>x.dataset.g===g).forEach((x,j)=>{
+    if(x.dataset.gen){const w=W(x.dataset.gen);if(w&&w.gOrder!==j+1)put('worlds',{...w,gOrder:j+1},1);return}
+    const isP=!!x.dataset.pid,o=isP?P(x.dataset.pid):T(x.dataset.id);if(o&&o.order!==j+1)put(isP?'projects':'tasks',{...o,order:j+1},1)});
+  render();
+}
+document.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('.dh');if(!h||e.button>0)return;const el=h.closest('[data-g]');if(!el)return;
+  e.preventDefault();try{h.setPointerCapture(e.pointerId)}catch(x){}
+  drag={el,g:el.dataset.g};el.classList.add('dragging');document.body.classList.add('is-drag');
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag)return;const y=e.clientY;
+  if(y<70)scrollBy(0,-14);else if(y>innerHeight-70)scrollBy(0,14);
+  const u=document.elementFromPoint(e.clientX,y);let tg=u&&u.closest('[data-g],[data-par]');
+  while(tg&&tg.dataset.g!==drag.g){const pr=tg.dataset.par;tg=pr?tg.parentNode.querySelector(`:scope > .task[data-id="${CSS.escape(pr)}"]`):(tg.parentNode&&tg.parentNode.closest('[data-g],[data-par]'))}
+  const el=drag.el;if(!tg||tg===el||tg.parentNode!==el.parentNode)return;
+  const b=block(el);if(b.includes(tg))return;
+  const tb=block(tg),top=tb[0].getBoundingClientRect().top,bot=tb[tb.length-1].getBoundingClientRect().bottom;
+  if(y<(top+bot)/2){if(b[b.length-1].nextElementSibling!==tb[0])tb[0].before(...b)}
+  else if(tb[tb.length-1].nextElementSibling!==b[0])tb[tb.length-1].after(...b);
+});
+const endDrag=()=>{if(!drag)return;const d=drag;drag=null;d.el.classList.remove('dragging');document.body.classList.remove('is-drag');saveOrder(d.el.parentNode,d.g)};
+document.addEventListener('pointerup',endDrag);document.addEventListener('lostpointercapture',endDrag);window.addEventListener('blur',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('keydown',e=>{
+  const h=e.target.closest&&e.target.closest('.dh');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
+  const el=h.closest('[data-g]');if(!el)return;e.preventDefault();
+  const g=el.dataset.g,par=el.parentNode,sib=[...par.children].filter(x=>x.dataset.g===g),i=sib.indexOf(el),j=i+(e.key==='ArrowUp'?-1:1);
+  if(j<0||j>=sib.length)return;
+  const b=block(el),tb=block(sib[j]);if(j<i)tb[0].before(...b);else tb[tb.length-1].after(...b);
+  const pid=el.dataset.pid,gen=el.dataset.gen,id=el.dataset.id;saveOrder(par,g);
+  const n=document.querySelector(gen?`section[data-gen="${CSS.escape(gen)}"] > .ch .dh`:pid?`section[data-pid="${CSS.escape(pid)}"] > .ch .dh`:`.task[data-id="${CSS.escape(id)}"] .dh`);if(n)n.focus();
+});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)c.closest('dialog').close()});
+const tick=()=>{const n=ymd(new Date());if(n!==TODAY){TODAY=n;render()}};
+window.addEventListener('focus',tick);setInterval(tick,6e4);
+
+render();
+// ---- Supabase: sign-in, load, live sync ----
+const SB_URL='https://wylwphqzmsedszxgfxhh.supabase.co',SB_KEY='sb_publishable_sv07GZEbAaE4s9784lnY2g_YPcJXsr8';
+const COLS=['worlds','projects','tasks'];
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+let UID=null,chan=null;
+const makeDb=()=>({collection:col=>({doc:id=>({
+  set:async body=>{const {error}=await sb.from(col).upsert({user_id:UID,id,data:body},{onConflict:'user_id,id'});if(error)throw error},
+  delete:async()=>{const {error}=await sb.from(col).delete().eq('user_id',UID).eq('id',id);if(error)throw error}
+})})});
+async function loadAll(){
+  const res=await Promise.all(COLS.map(c=>sb.from(c).select('id,data')));
+  res.forEach((r,i)=>{if(r.error)throw r.error;S[COLS[i]]=r.data.map(x=>({...x.data,id:x.id}))});
+}
+function subscribe(){
+  chan=sb.channel('hub-'+UID);
+  COLS.forEach(col=>chan.on('postgres_changes',{event:'*',schema:'public',table:col,filter:'user_id=eq.'+UID},p=>{
+    const id=(p.new&&p.new.id)||(p.old&&p.old.id);if(!id||PEND[col+'/'+id]>0)return;
+    if(p.eventType==='DELETE')S[col]=S[col].filter(x=>x.id!==id);
+    else{const o={...p.new.data,id},a=S[col],k=a.findIndex(x=>x.id===id);if(k>=0)a[k]=o;else a.push(o)}
+    render();
+  }));
+  let first=true;
+  chan.subscribe(st=>{if(st==='SUBSCRIBED'){if(!first)loadAll().then(render).catch(()=>{});first=false}});
+}
+async function start(user){
+  UID=user.id;db=makeDb();$('#who').textContent=user.email||'';$('#auth').hidden=true;
+  S.mode='loading';S.note='';render();
+  const timer=setTimeout(()=>{S.note='הטעינה לוקחת יותר זמן מהרגיל. ייתכן שהחיבור איטי.';render()},10000);
+  try{await loadAll();clearTimeout(timer);S.note=''}
+  catch(e){clearTimeout(timer);S.note='לא ניתן לטעון את המשימות כרגע. רענני את העמוד בעוד רגע.'}
+  S.mode='ready';
+  if(!S.note&&!S.worlds.length)DEFW.forEach(w=>put('worlds',{...w},1));
+  render();subscribe();
+}
+function stop(){
+  UID=null;db=null;if(chan){sb.removeChannel(chan);chan=null}
+  S.worlds=[];S.projects=[];S.tasks=[];S.mode='loading';$('#auth').hidden=false;render();
+}
+let signUp=false;
+const amsg=(t,err)=>{$('#aMsg').textContent=t;$('#aMsg').classList.toggle('err',!!err)};
+const heErr=e=>{const m=(e&&e.message)||'';
+  if(/invalid login/i.test(m))return 'האימייל או הסיסמה לא נכונים.';
+  if(/not confirmed/i.test(m))return 'צריך קודם לאשר את כתובת המייל דרך הקישור שנשלח אלייך.';
+  if(/already registered|already exists/i.test(m))return 'כבר יש חשבון עם המייל הזה. אפשר פשוט להיכנס.';
+  if(/rate limit|too many/i.test(m))return 'יותר מדי ניסיונות. נסי שוב בעוד כמה דקות.';
+  return 'משהו השתבש: '+m};
+$('#aMode').addEventListener('click',()=>{signUp=!signUp;$('#aGo').textContent=signUp?'הרשמה':'כניסה';$('#aHint').textContent=signUp?'יצירת חשבון חדש':'כניסה לחשבון שלך';$('#aMode').textContent=signUp?'כבר יש לי חשבון: כניסה':'אין לי חשבון עדיין: הרשמה';$('#aP').autocomplete=signUp?'new-password':'current-password';amsg('')});
+$('#fAuth').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sb)return;
+  const email=$('#aE').value.trim(),pw=$('#aP').value;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){amsg('צריך כתובת מייל תקינה.',1);return}
+  if(pw.length<6){amsg('הסיסמה צריכה להיות באורך 6 תווים לפחות.',1);return}
+  $('#aGo').disabled=true;amsg(signUp?'יוצרת חשבון…':'נכנסת…');
+  try{
+    if(signUp){const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin}});if(error)throw error;
+      if(!data.session)amsg('החשבון נוצר. כדי להיכנס צריך לאשר את כתובת המייל.')}
+    else{const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;amsg('')}
+  }catch(err){amsg(heErr(err),1)}finally{$('#aGo').disabled=false}
+});
+$('#out').addEventListener('click',()=>{if(sb)sb.auth.signOut()});
+if(!sb){$('#auth').hidden=false;amsg('לא הצלחתי לטעון את חיבור הנתונים. בדקי את החיבור לאינטרנט ורענני.',1)}
+else sb.auth.onAuthStateChange((ev,session)=>{
+  const u=session&&session.user;
+  setTimeout(()=>{if(u){if(u.id!==UID)start(u)}else if(UID||ev==='INITIAL_SESSION')stop()},0);
+});
+}
+</script>
+</body>
+</html>
